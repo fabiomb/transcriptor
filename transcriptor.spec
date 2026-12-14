@@ -22,6 +22,7 @@ VERSION = re.search(r'VERSION = "([^"]+)"',
 datos = []
 datos += collect_data_files("faster_whisper")      # silero_vad_v6.onnx (VAD)
 datos += collect_data_files("onnx_asr")            # preprocesadores .onnx
+datos += [(str(RAIZ / "LICENSE"), ".")]            # GPL 3.0
 for paquete in ("onnx-asr", "faster-whisper", "ctranslate2", "onnxruntime", "av",
                 "numpy", "tokenizers", "huggingface-hub", "tqdm"):
     try:

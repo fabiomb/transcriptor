@@ -176,3 +176,12 @@ Para publicar una versión:
 
 Para probar el build sin publicar nada, corré el workflow a mano (Actions → «Build y release» → *Run workflow*).
 Los paquetes quedan como artefactos.
+
+## Licencia
+
+Creado por Fabio Baccaglioni ([fabio.com.ar](https://www.fabio.com.ar)).
+
+Transcriptor es software libre: podés redistribuirlo y modificarlo bajo los términos de la
+[Licencia Pública General de GNU, versión 3](LICENSE) (GPL-3.0), publicada por la Free Software Foundation.
+Se distribuye sin ninguna garantía. Los modelos y las librerías de terceros (Parakeet, Whisper, ONNX Runtime,
+el acelerador TensorRT RTX de NVIDIA, etc.) tienen sus propias licencias.
