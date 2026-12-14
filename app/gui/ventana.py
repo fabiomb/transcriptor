@@ -869,9 +869,11 @@ class VentanaPrincipal(QMainWindow):
         QMessageBox.about(
             self, f"Acerca de {NOMBRE_APP}",
             f"<b>{NOMBRE_APP}</b> {VERSION}<br><br>"
-            "Transcripción local de audio con Whisper (faster-whisper / CTranslate2).<br>"
+            "Transcripción local de audio con NVIDIA Parakeet y OpenAI Whisper.<br>"
             "El audio no sale de tu computadora.<br><br>"
-            f"Datos: {rutas.carpeta_datos()}",
+            "Creado por Fabio Baccaglioni "
+            "<a href='https://www.fabio.com.ar'>https://www.fabio.com.ar</a><br>"
+            "Software libre bajo la licencia GPL 3.0.",
         )
 
     # ================================================================== #

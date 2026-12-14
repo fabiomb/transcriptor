@@ -2,6 +2,14 @@
 
 ## [Sin publicar]
 
+### Arreglos
+- Parakeet no detectaba la GPU RTX y caía a la CPU: el plugin TensorRT RTX se registraba con un nombre
+  distinto del que después se buscaba. También se silencian las advertencias de TensorRT RTX en la consola.
+
+### Detalles
+- El proyecto pasa a ser software libre bajo la licencia GPL 3.0 (`LICENSE`, incluida también en el ejecutable).
+- «Acerca de» muestra el autor (Fabio Baccaglioni, https://www.fabio.com.ar) y la licencia.
+
 ## [0.4.0] - 2026-12-14
 
 ### Nuevo
