@@ -1,5 +1,11 @@
 # Cambios
 
+## [Sin publicar]
+
+### Detalles
+- Pruebas unitarias (pytest) para la división en frases de Parakeet, el agrupado de tramos del VAD
+  y los formatos TXT, SRT, VTT y JSON. Ver «Pruebas» en el README.
+
 ## [0.3.0] - 2026-12-13
 
 Primera versión distribuible: no hace falta tener Python instalado.

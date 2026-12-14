@@ -102,6 +102,7 @@ app\
   config.py, rutas.py    preferencias y ubicaciones
   archivos.py            reconocimiento de archivos de audio y video
   gui\                   interfaz (PySide6)
+tests\                   pruebas unitarias (pytest)
 ```
 
 La transcripción corre en un **proceso separado**. Así, cancelar es instantáneo (incluso mientras carga
@@ -118,6 +119,16 @@ se puede reintentar en CPU. Si la GPU falla a mitad de un archivo, el motor pasa
   rápido que el tiempo real. Agregar GPU para Parakeet sumaría unos 200 MB al instalador, más componentes
   CUDA adicionales; queda como mejora futura. Whisper sí usa la GPU.
 - Parakeet no informa qué idioma detectó, así que la app no lo muestra.
+
+## Pruebas
+
+Las pruebas unitarias (pytest) cubren la división en frases de Parakeet y los formatos de salida
+(TXT, SRT, VTT y JSON). No necesitan modelos ni GPU:
+
+```
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
 
 ## Compilar el ejecutable
 
