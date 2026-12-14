@@ -1,6 +1,6 @@
 name: Build y release (Windows)
 
-# - Pull request a main o ejecución manual: compila, prueba y deja los paquetes como artefactos.
+# - Pull request a main, push a main o ejecución manual: compila, prueba y deja los paquetes como artefactos.
 # - Push de un tag vX.Y.Z: además publica el release en GitHub con el instalador y el zip portable.
 
 on:
@@ -9,7 +9,9 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md"]  # No se aplica a los tags: GitHub no evalúa filtros de rutas en pushes de tags.
 
 permissions:
   contents: write
