@@ -1,0 +1,127 @@
+name: Build y release (Windows)
+
+# - Pull request a main o ejecución manual: compila, prueba y deja los paquetes como artefactos.
+# - Push de un tag vX.Y.Z: además publica el release en GitHub con el instalador y el zip portable.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      # Modelos y configuración de las pruebas fuera de dist\, para no empaquetarlos.
+      TRANSCRIPTOR_DATOS: ${{ github.workspace }}\datos-ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Versión
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path app/__init__.py -Pattern 'VERSION = "(.+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$v") {
+            throw "El tag ${{ github.ref_name }} no coincide con VERSION = $v en app/__init__.py"
+          }
+          Write-Host "Versión: $v"
+
+      - name: Dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pillow
+
+      - name: Ícono
+        run: python tools/generar_icono.py
+
+      - name: Compilar con PyInstaller
+        run: pyinstaller transcriptor.spec --noconfirm
+
+      - name: Diagnóstico del ejecutable
+        run: dist\Transcriptor\transcribir.exe --diagnostico
+
+      - name: Audio de prueba
+        shell: pwsh
+        run: Invoke-WebRequest https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav -OutFile prueba.wav
+
+      - name: "Prueba: Whisper desde la línea de comandos (modelo tiny)"
+        shell: pwsh
+        run: |
+          dist\Transcriptor\transcribir.exe -m tiny prueba.wav -f txt,srt -o salida-whisper
+          if ($LASTEXITCODE -ne 0) { throw "transcribir.exe terminó con código $LASTEXITCODE" }
+          $t = Get-Content salida-whisper\prueba.txt -Raw -Encoding utf8
+          Write-Host $t
+          if ($t -notmatch "country") { throw "Whisper no produjo la transcripción esperada" }
+
+      - name: "Prueba: Parakeet v3 desde la línea de comandos"
+        shell: pwsh
+        run: |
+          dist\Transcriptor\transcribir.exe -m parakeet-v3 prueba.wav -f txt,srt,json -o salida-parakeet
+          if ($LASTEXITCODE -ne 0) { throw "transcribir.exe terminó con código $LASTEXITCODE" }
+          $t = Get-Content salida-parakeet\prueba.txt -Raw -Encoding utf8
+          Write-Host $t
+          Get-Content salida-parakeet\prueba.srt -Encoding utf8
+          if ($t -notmatch "country") { throw "Parakeet no produjo la transcripción esperada" }
+
+      - name: "Prueba: app gráfica (proceso del motor + Parakeet)"
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $audio = (Resolve-Path prueba.wav).Path
+          $p = Start-Process dist\Transcriptor\Transcriptor.exe -PassThru -Wait `
+               -ArgumentList "--autoprueba", "`"$audio`"", "--modelo", "parakeet-v3", "--informe", "autoprueba.json"
+          if (Test-Path autoprueba.json) { Get-Content autoprueba.json -Encoding utf8 } else { Write-Host "Sin informe" }
+          if (Test-Path "$env:TRANSCRIPTOR_DATOS\transcriptor.log") { Get-Content "$env:TRANSCRIPTOR_DATOS\transcriptor.log" }
+          if ($p.ExitCode -ne 0) { throw "La autoprueba de la app falló (código $($p.ExitCode))" }
+
+      - name: Zip portable
+        shell: pwsh
+        run: |
+          $zip = "dist\Transcriptor-${{ steps.version.outputs.version }}-windows-x64-portable.zip"
+          7z a -tzip -mx=7 $zip .\dist\Transcriptor | Out-Null
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /DVersion=${{ steps.version.outputs.version }} installer\transcriptor.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC falló" }
+          Get-Item dist\*-setup.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Transcriptor-${{ steps.version.outputs.version }}-windows
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          if-no-files-found: error
+
+      - name: Publicar release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/notas_release.py ${{ steps.version.outputs.version }} | Out-File notas.md -Encoding utf8
+          gh release create "${{ github.ref_name }}" (Get-Item dist\*.zip, dist\*-setup.exe).FullName `
+            --title "Transcriptor ${{ steps.version.outputs.version }}" --notes-file notas.md
