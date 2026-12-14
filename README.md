@@ -110,8 +110,9 @@ se puede reintentar en CPU. Si la GPU falla a mitad de un archivo, el motor pasa
 
 ### Detalles de Parakeet
 
-- El audio se divide en tramos de voz con el VAD Silero de faster-whisper (hasta 20 s por tramo),
-  y cada tramo se separa en frases con las marcas de tiempo por token. Así los subtítulos quedan
+- El VAD Silero de faster-whisper detecta los tramos de voz, y los tramos consecutivos se agrupan en ventanas
+  de hasta 20 s, para no partir frases en pausas breves. Después, cada ventana se separa en frases con las marcas
+  de tiempo por token. Así los subtítulos quedan
   en frases y no en bloques largos.
 - Corre en CPU: el ONNX Runtime incluido no tiene soporte de GPU. Igual suele ir varias veces más
   rápido que el tiempo real. Agregar GPU para Parakeet sumaría unos 200 MB al instalador, más componentes

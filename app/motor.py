@@ -209,6 +209,25 @@ def dividir_en_frases(base: float, fin_tramo: float, res, palabras: bool = False
     return segmentos
 
 
+VENTANA_MAX_S = 20.0
+HUECO_MAX_S = 3.0
+
+
+def agrupar_tramos(tramos: list[dict], max_s: float = VENTANA_MAX_S,
+                   hueco_max_s: float = HUECO_MAX_S) -> list[dict]:
+    """Une tramos de voz consecutivos mientras la ventana no supere max_s y el silencio
+    entre ellos no supere hueco_max_s (en muestras de 16 kHz)."""
+    grupos: list[dict] = []
+    for tr in tramos:
+        if grupos:
+            g = grupos[-1]
+            if (tr["end"] - g["start"]) / MUESTREO <= max_s and (tr["start"] - g["end"]) / MUESTREO <= hueco_max_s:
+                g["end"] = tr["end"]
+                continue
+        grupos.append({"start": tr["start"], "end": tr["end"]})
+    return grupos
+
+
 class MotorParakeet:
     PROVEEDORES = {
         "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
@@ -275,15 +294,16 @@ class MotorParakeet:
         info = salidas.InfoAudio(t.idioma or "", 0.0, duracion)
         self.emitir("info", indice=indice, idioma=info.idioma, probabilidad=0.0, duracion=duracion)
 
-        # Tramos de voz (Parakeet necesita fragmentos de hasta ~20 s). Solo se corta en
-        # silencios de 1 s o más, para no partir frases: cada tramo se reconoce por separado.
+        # Tramos de voz del VAD, agrupados en ventanas de hasta 20 s (el límite cómodo de
+        # Parakeet). Cada ventana se reconoce por separado; agrupar evita partir frases
+        # en pausas breves, que haría perder puntuación y mayúsculas.
         opciones = VadOptions(
             threshold=0.5 if t.vad else 0.2,
-            min_silence_duration_ms=1000,
-            max_speech_duration_s=20,
+            min_silence_duration_ms=500,
+            max_speech_duration_s=VENTANA_MAX_S,
             speech_pad_ms=200,
         )
-        tramos = get_speech_timestamps(audio, opciones, sampling_rate=MUESTREO)
+        tramos = agrupar_tramos(get_speech_timestamps(audio, opciones, sampling_rate=MUESTREO))
 
         lote = 8 if self.dispositivo != "cpu" else 1
         lista: list[salidas.Segmento] = []

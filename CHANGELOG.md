@@ -10,7 +10,8 @@ Primera versión distribuible: no hace falta tener Python instalado.
   y el que viene por defecto.
 - Selector de modelos agrupado por motor. Las opciones que no aplican a Parakeet se deshabilitan
   y la app avisa si el idioma elegido no está entre los que reconoce.
-- Subtítulos de Parakeet divididos en frases a partir de las marcas de tiempo por token.
+- Parakeet procesa el audio en ventanas de hasta 20 s armadas con el VAD, para no partir frases,
+  y divide los subtítulos en frases a partir de las marcas de tiempo por token.
 - Instalador para Windows y versión portable en zip.
 - `transcribir.exe --diagnostico` para revisar librerías, GPU y lectura de audio.
 
