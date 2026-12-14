@@ -2,14 +2,6 @@
 
 ## [Sin publicar]
 
-### Arreglos
-- Parakeet no detectaba la GPU RTX y caía a la CPU: el plugin TensorRT RTX se registraba con un nombre
-  distinto del que después se buscaba. También se silencian las advertencias de TensorRT RTX en la consola.
-
-### Detalles
-- El proyecto pasa a ser software libre bajo la licencia GPL 3.0 (`LICENSE`, incluida también en el ejecutable).
-- «Acerca de» muestra el autor (Fabio Baccaglioni, https://www.fabio.com.ar) y la licencia.
-
 ## [0.4.0] - 2026-12-14
 
 ### Nuevo
@@ -17,12 +9,15 @@
   Se descarga aparte desde «Modelos y GPU» (unos 105 MB), así que el instalador no crece.
   No necesita los componentes CUDA de Whisper. La primera vez prepara el modelo para la GPU y lo guarda
   en caché para las siguientes. Si la GPU no es compatible o falla, Parakeet sigue en CPU.
+  Las advertencias de TensorRT RTX no ensucian la consola.
 - `transcribir.exe --descargar-acelerador` descarga el plugin desde la línea de comandos, y
   `--diagnostico` muestra si Parakeet puede usar la GPU.
 
 ### Detalles
 - Pruebas unitarias (pytest) para la división en frases de Parakeet, el agrupado de tramos del VAD
   y los formatos TXT, SRT, VTT y JSON. Ver «Pruebas» en el README.
+- El proyecto pasa a ser software libre bajo la licencia GPL 3.0 (`LICENSE`, incluida también en el ejecutable).
+- «Acerca de» muestra el autor (Fabio Baccaglioni, https://www.fabio.com.ar) y la licencia.
 
 ## [0.3.0] - 2026-12-13
 
