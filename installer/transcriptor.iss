@@ -27,9 +27,10 @@ SetupIconFile=..\assets\transcriptor.ico
 UninstallDisplayIcon={app}\Transcriptor.exe
 UninstallDisplayName=Transcriptor {#Version}
 VersionInfoVersion={#Version}
-Compression=lzma2/ultra64
+Compression=lzma2/max
 SolidCompression=yes
-LZMANumBlockThreads=4
+; Comprimir en un proceso aparte de 64 bits (evita "Out of memory" del compilador de 32 bits).
+LZMAUseSeparateProcess=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0

@@ -275,10 +275,11 @@ class MotorParakeet:
         info = salidas.InfoAudio(t.idioma or "", 0.0, duracion)
         self.emitir("info", indice=indice, idioma=info.idioma, probabilidad=0.0, duracion=duracion)
 
-        # Tramos de voz (Parakeet necesita fragmentos cortos: hasta ~20 s).
+        # Tramos de voz (Parakeet necesita fragmentos de hasta ~20 s). Solo se corta en
+        # silencios de 1 s o más, para no partir frases: cada tramo se reconoce por separado.
         opciones = VadOptions(
             threshold=0.5 if t.vad else 0.2,
-            min_silence_duration_ms=300,
+            min_silence_duration_ms=1000,
             max_speech_duration_s=20,
             speech_pad_ms=200,
         )
