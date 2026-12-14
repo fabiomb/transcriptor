@@ -157,7 +157,9 @@ def resolver_dispositivo(pedido: str, carpeta_cuda: Path | None = None) -> tuple
 # --------------------------------------------------------------------------- #
 EP_TRT_RTX = "NvTensorRTRTXExecutionProvider"
 DLL_TRT_RTX = "onnxruntime_providers_nv_tensorrt_rtx.dll"
-_REGISTRO_TRT_RTX = "transcriptor_nv_tensorrt_rtx"
+# ONNX Runtime usa el nombre de registro como ep_name de los dispositivos del plugin:
+# tiene que coincidir con EP_TRT_RTX o get_ep_devices() no los encuentra.
+_REGISTRO_TRT_RTX = EP_TRT_RTX
 _estado_trt_rtx: tuple[bool, str] | None = None
 
 
@@ -201,6 +203,8 @@ def registrar_trt_rtx(carpeta: Path | None = None) -> tuple[bool, str]:
             except Exception:
                 pass
         ort.register_execution_provider_library(_REGISTRO_TRT_RTX, str(dll))
+        # TensorRT RTX llena la consola de advertencias al compilar: mostrar solo errores.
+        ort.set_default_logger_severity(3)
         dispositivos = [d for d in ort.get_ep_devices() if d.ep_name == EP_TRT_RTX]
         if not dispositivos:
             _estado_trt_rtx = (False, "No hay una GPU NVIDIA RTX compatible (serie 30 o posterior) "

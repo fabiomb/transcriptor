@@ -1,6 +1,7 @@
 .venv/
 modelos/
 cuda/
+gpu-parakeet/
 config.json
 transcriptor.log
 __pycache__/

@@ -2,6 +2,10 @@
 
 ## [Sin publicar]
 
+### Arreglos
+- Parakeet no detectaba la GPU RTX y caía a la CPU: el plugin TensorRT RTX se registraba con un nombre
+  distinto del que después se buscaba. También se silencian las advertencias de TensorRT RTX en la consola.
+
 ## [0.4.0] - 2026-12-14
 
 ### Nuevo
