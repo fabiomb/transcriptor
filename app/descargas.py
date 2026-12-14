@@ -1,7 +1,8 @@
 """
 Descargas con progreso, reanudación y cancelación:
 - modelos Whisper (CTranslate2) desde Hugging Face;
-- componentes CUDA (cuBLAS 12 / cuDNN 9) desde PyPI, solo Windows.
+- componentes CUDA (cuBLAS 12 / cuDNN 9) desde PyPI, solo Windows;
+- acelerador de Parakeet para GPU (plugin TensorRT RTX) desde PyPI, solo Windows.
 Usa solo la biblioteca estándar para no depender de cambios en huggingface_hub.
 """
 from __future__ import annotations
@@ -245,4 +246,73 @@ def descargar_componentes_gpu(carpeta: Path, progreso: Progreso,
     if not componentes_gpu_instalados(carpeta):
         raise ErrorDescarga("Se descargaron los paquetes pero faltan las DLL esperadas.")
     progreso(total, total, "listo")
+    return carpeta
+
+
+# --------------------------------------------------------------------------- #
+# Acelerador de Parakeet para GPU (plugin TensorRT RTX de ONNX Runtime, PyPI)
+# --------------------------------------------------------------------------- #
+# Versión fija y probada: el paquete todavía está en alfa. Trae su propio runtime
+# (TensorRT RTX y cudart): no necesita cuBLAS ni cuDNN.
+PAQUETE_TRT_RTX = "onnxruntime-ep-nv-tensorrt-rtx-cu12"
+VERSION_TRT_RTX = "0.5.1"
+_CARPETA_EN_RUEDA = "onnxruntime_ep_nv_tensorrt_rtx/"
+
+
+def _rueda_version(paquete: str, version: str) -> tuple[str, int, str]:
+    """(url, tamaño, sha256) de la rueda win_amd64 de una versión exacta."""
+    datos = obtener_json(f"https://pypi.org/pypi/{paquete}/{version}/json")
+    for f in datos.get("urls", []):
+        if f.get("filename", "").endswith("win_amd64.whl") and not f.get("yanked"):
+            return f["url"], int(f.get("size") or 0), (f.get("digests") or {}).get("sha256", "")
+    raise ErrorDescarga(f"No encontré la versión para Windows de {paquete} {version} en PyPI.")
+
+
+def gpu_parakeet_instalado(carpeta: Path) -> bool:
+    from .entorno import DLL_TRT_RTX
+    return (Path(carpeta) / DLL_TRT_RTX).is_file()
+
+
+def tamano_gpu_parakeet() -> int:
+    return _rueda_version(PAQUETE_TRT_RTX, VERSION_TRT_RTX)[1]
+
+
+def _sha256(ruta: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        for bloque in iter(lambda: f.read(BLOQUE), b""):
+            h.update(bloque)
+    return h.hexdigest()
+
+
+def descargar_gpu_parakeet(carpeta: Path, progreso: Progreso,
+                           cancelado: Cancelado = lambda: False) -> Path:
+    """Descarga el plugin TensorRT RTX y extrae sus DLL en `carpeta`."""
+    carpeta = Path(carpeta)
+    temporal = carpeta / ".descarga"
+    temporal.mkdir(parents=True, exist_ok=True)
+    url, tam, sha = _rueda_version(PAQUETE_TRT_RTX, VERSION_TRT_RTX)
+    rueda = temporal / f"{PAQUETE_TRT_RTX}-{VERSION_TRT_RTX}.whl"
+    descargar_archivo(url, rueda, tam or None, lambda h: progreso(h, tam, PAQUETE_TRT_RTX), cancelado)
+    if sha and _sha256(rueda) != sha:
+        rueda.unlink(missing_ok=True)
+        raise ErrorDescarga(f"El archivo descargado de {PAQUETE_TRT_RTX} está dañado. Probá de nuevo.")
+    progreso(tam, tam, "Extrayendo el acelerador TensorRT RTX…")
+    with zipfile.ZipFile(rueda) as z:
+        for nombre in z.namelist():
+            if not nombre.startswith(_CARPETA_EN_RUEDA) or nombre.endswith((".py", "/")):
+                continue
+            if cancelado():
+                raise DescargaCancelada()
+            destino = carpeta / Path(nombre).name
+            with z.open(nombre) as origen, open(destino, "wb") as salida:
+                shutil.copyfileobj(origen, salida, BLOQUE)
+    rueda.unlink(missing_ok=True)
+    shutil.rmtree(temporal, ignore_errors=True)
+    (carpeta / "versiones.json").write_text(json.dumps({PAQUETE_TRT_RTX: VERSION_TRT_RTX}, indent=2),
+                                            encoding="utf-8")
+    if not gpu_parakeet_instalado(carpeta):
+        raise ErrorDescarga("Se descargó el paquete pero falta la DLL del acelerador.")
+    progreso(tam, tam, "listo")
     return carpeta

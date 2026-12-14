@@ -1,4 +1,4 @@
-"""Diálogo «Modelos y GPU»: descargar/eliminar modelos y componentes CUDA."""
+"""Diálogo «Modelos y GPU»: descargar/eliminar modelos, componentes CUDA y el acelerador de Parakeet."""
 from __future__ import annotations
 
 import os
@@ -75,13 +75,23 @@ class DialogoModelos(QDialog):
 
         # --- GPU -------------------------------------------------------
         grupo_gpu = QGroupBox("Aceleración por GPU (NVIDIA)")
-        gg = QHBoxLayout(grupo_gpu)
+        gv = QVBoxLayout(grupo_gpu)
+        gg = QHBoxLayout()
         self.lbl_gpu = QLabel()
         self.lbl_gpu.setWordWrap(True)
         self.btn_gpu = QPushButton()
         self.btn_gpu.clicked.connect(self._accion_gpu)
         gg.addWidget(self.lbl_gpu, 1)
         gg.addWidget(self.btn_gpu)
+        gv.addLayout(gg)
+        gp = QHBoxLayout()
+        self.lbl_gpu_parakeet = QLabel()
+        self.lbl_gpu_parakeet.setWordWrap(True)
+        self.btn_gpu_parakeet = QPushButton()
+        self.btn_gpu_parakeet.clicked.connect(self._accion_gpu_parakeet)
+        gp.addWidget(self.lbl_gpu_parakeet, 1)
+        gp.addWidget(self.btn_gpu_parakeet)
+        gv.addLayout(gp)
         layout.addWidget(grupo_gpu)
 
         # --- Progreso --------------------------------------------------
@@ -160,6 +170,8 @@ class DialogoModelos(QDialog):
         if os.name != "nt":
             self.lbl_gpu.setText("En este sistema se usan las librerías CUDA instaladas en el sistema.")
             self.btn_gpu.setVisible(False)
+            self.lbl_gpu_parakeet.setVisible(False)
+            self.btn_gpu_parakeet.setVisible(False)
             return
         instalados = descargas.componentes_gpu_instalados(carpeta)
         pip = self.info_gpu.get("libs_pip", False)
@@ -172,12 +184,27 @@ class DialogoModelos(QDialog):
             elif pip:
                 estado += f"<span style='color:{COLOR_OK}'>Componentes CUDA disponibles (entorno Python).</span>"
             else:
-                estado += ("Para usarla hacen falta los componentes CUDA "
+                estado += ("Para usarla con Whisper hacen falta los componentes CUDA "
                            "(cuBLAS y cuDNN de NVIDIA, unos 1,2 GB).")
         self.lbl_gpu.setText(estado)
         self.btn_gpu.setVisible(bool(gpus) or instalados)
         self.btn_gpu.setText("Eliminar componentes" if instalados else "Descargar componentes")
         self.btn_gpu.setEnabled(not ocupado)
+
+        # Parakeet: plugin TensorRT RTX (independiente de cuBLAS/cuDNN).
+        acelerador = descargas.gpu_parakeet_instalado(rutas.carpeta_gpu_parakeet())
+        if acelerador:
+            texto = (f"<b>Parakeet en GPU:</b> <span style='color:{COLOR_OK}'>acelerador TensorRT RTX "
+                     "instalado.</span> Requiere una GPU NVIDIA RTX serie 30 o posterior.")
+        else:
+            texto = ("<b>Parakeet en GPU:</b> con una GPU NVIDIA RTX serie 30 o posterior, el acelerador "
+                     "TensorRT RTX (unos 105 MB) lo hace varias veces más rápido. "
+                     "No necesita los componentes CUDA.")
+        self.lbl_gpu_parakeet.setText(texto)
+        self.lbl_gpu_parakeet.setVisible(bool(gpus) or acelerador)
+        self.btn_gpu_parakeet.setVisible(bool(gpus) or acelerador)
+        self.btn_gpu_parakeet.setText("Eliminar acelerador" if acelerador else "Descargar acelerador")
+        self.btn_gpu_parakeet.setEnabled(not ocupado)
 
     # ------------------------------------------------------------------ #
     def _iniciar_hilo(self, descripcion: str, funcion, *args) -> None:
@@ -214,6 +241,22 @@ class DialogoModelos(QDialog):
         self._descripcion = "Descargando componentes CUDA de NVIDIA (cuBLAS y cuDNN)"
         self._iniciar_hilo(self._descripcion, descargas.descargar_componentes_gpu, carpeta)
 
+    def _accion_gpu_parakeet(self) -> None:
+        carpeta = rutas.carpeta_gpu_parakeet()
+        if descargas.gpu_parakeet_instalado(carpeta):
+            if QMessageBox.question(self, "Eliminar acelerador",
+                                    "¿Eliminar el acelerador TensorRT RTX? Parakeet usará la CPU.") \
+                    == QMessageBox.Yes:
+                descargas.eliminar_carpeta(carpeta)
+                if descargas.gpu_parakeet_instalado(carpeta):
+                    QMessageBox.warning(self, "Eliminar acelerador",
+                                        "No se pudo eliminar: cerrá las transcripciones en curso y probá de nuevo.")
+                self._refrescar()
+            return
+        self._descargando = "__gpu_parakeet__"
+        self._descripcion = "Descargando el acelerador TensorRT RTX para Parakeet"
+        self._iniciar_hilo(self._descripcion, descargas.descargar_gpu_parakeet, carpeta)
+
     def _on_progreso(self, hecho, total, detalle: str) -> None:
         hecho, total = int(hecho), int(total)
         if total > 0:
@@ -242,7 +285,12 @@ class DialogoModelos(QDialog):
             self.modelosCambiados.emit()
             if era == "__gpu__":
                 QMessageBox.information(self, "Componentes CUDA",
-                                        "Listo. La próxima transcripción va a usar la GPU.")
+                                        "Listo. La próxima transcripción con Whisper va a usar la GPU.")
+            elif era == "__gpu_parakeet__":
+                QMessageBox.information(self, "Acelerador TensorRT RTX",
+                                        "Listo. La próxima transcripción con Parakeet va a usar la GPU.\n"
+                                        "La primera vez tarda un poco más: prepara el modelo para tu GPU "
+                                        "y lo guarda para las siguientes.")
         elif mensaje != "cancelado":
             QMessageBox.warning(self, "No se pudo descargar",
                                 f"{mensaje}\n\nPodés volver a intentarlo: la descarga sigue donde quedó.")

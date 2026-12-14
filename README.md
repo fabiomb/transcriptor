@@ -5,7 +5,8 @@ El idioma se detecta automáticamente y el audio nunca sale de la computadora.
 Tiene dos motores:
 
 - **NVIDIA Parakeet v3** (2025), vía [onnx-asr](https://github.com/istupakov/onnx-asr). Reconoce 25 idiomas europeos,
-  incluidos español e inglés, detecta el idioma solo y es muy rápido incluso en CPU.
+  incluidos español e inglés, detecta el idioma solo y es muy rápido incluso en CPU. Con una NVIDIA RTX
+  serie 30 o posterior puede usar la GPU.
 - **OpenAI Whisper**, vía [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Reconoce 99 idiomas
   y usa GPU NVIDIA si hay una.
 
@@ -57,7 +58,9 @@ la app los deshabilita. Si fijás un idioma que no está entre sus 25, la app te
 - **Herramientas → Modelos y GPU:**
   - descargar y eliminar modelos (las descargas se pueden cancelar y retomar);
   - cambiar la carpeta de modelos;
-  - descargar los componentes CUDA de NVIDIA (cuBLAS y cuDNN, unos 1,2 GB) para usar la GPU.
+  - descargar los componentes CUDA de NVIDIA (cuBLAS y cuDNN, unos 1,2 GB) para usar la GPU con Whisper;
+  - descargar el acelerador TensorRT RTX (unos 105 MB) para usar la GPU con Parakeet (NVIDIA RTX serie 30
+    o posterior).
 
 Las opciones elegidas se recuerdan entre sesiones.
 
@@ -71,6 +74,7 @@ transcribir.bat D:\audios\*.mp3 -f txt,srt,json -m parakeet-v3
 transcribir.bat entrevista.mp3 -m large-v3-turbo
 transcribir.bat clase.m4a -i es --prompt "LearnDash, HestiaCP"
 transcribir.bat -m medium --solo-descargar
+transcribir.bat --descargar-acelerador
 ```
 
 `transcribir.bat --help` muestra todas las opciones.
@@ -84,7 +88,8 @@ transcribir.bat -m medium --solo-descargar
 | Qué | Dónde |
 |---|---|
 | Modelos | `modelos\<nombre>\` (se puede cambiar desde la app) |
-| Componentes GPU | `cuda\` |
+| Componentes GPU (Whisper) | `cuda\` |
+| Acelerador GPU (Parakeet) | `gpu-parakeet\` |
 | Preferencias | `config.json` |
 | Registro de errores | `transcriptor.log` |
 
@@ -115,9 +120,13 @@ se puede reintentar en CPU. Si la GPU falla a mitad de un archivo, el motor pasa
   de hasta 20 s, para no partir frases en pausas breves. Después, cada ventana se separa en frases con las marcas
   de tiempo por token. Así los subtítulos quedan
   en frases y no en bloques largos.
-- Corre en CPU: el ONNX Runtime incluido no tiene soporte de GPU. Igual suele ir varias veces más
-  rápido que el tiempo real. Agregar GPU para Parakeet sumaría unos 200 MB al instalador, más componentes
-  CUDA adicionales; queda como mejora futura. Whisper sí usa la GPU.
+- En CPU suele ir varias veces más rápido que el tiempo real.
+- En GPU usa el plugin [TensorRT RTX](https://github.com/NVIDIA/TensorRT-RTX-EP-ABI) de ONNX Runtime, que solo
+  funciona con NVIDIA RTX serie 30 o posterior. Se descarga aparte desde **Modelos y GPU** (unos 105 MB, se
+  instala en `gpu-parakeet\`) y trae su propio runtime, así que no necesita cuBLAS ni cuDNN. El instalador
+  no crece. La primera vez prepara el modelo para la GPU (puede tardar unos minutos) y lo guarda en caché.
+  Con una GPU más vieja, o si algo falla, Parakeet sigue en CPU.
+- En GPU conviene «Parakeet v3 (precisión completa)»: la versión int8 está pensada para CPU.
 - Parakeet no informa qué idioma detectó, así que la app no lo muestra.
 
 ## Pruebas

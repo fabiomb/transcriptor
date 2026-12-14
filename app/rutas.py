@@ -74,5 +74,10 @@ def carpeta_cuda() -> Path:
     return carpeta_datos() / "cuda"
 
 
+def carpeta_gpu_parakeet() -> Path:
+    """Acelerador de Parakeet para GPU NVIDIA RTX (plugin TensorRT RTX de ONNX Runtime)."""
+    return carpeta_datos() / "gpu-parakeet"
+
+
 def archivo_log() -> Path:
     return carpeta_datos() / "transcriptor.log"

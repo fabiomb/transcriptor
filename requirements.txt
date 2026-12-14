@@ -1,3 +1,5 @@
 faster-whisper>=1.1,<2
 PySide6>=6.6
 onnx-asr>=0.13
+# 1.24 o más: soporte de plugins (acelerador TensorRT RTX para Parakeet en GPU)
+onnxruntime>=1.24
