@@ -1,4 +1,14 @@
 .venv/
 modelos/
+cuda/
+config.json
+transcriptor.log
 __pycache__/
 *.pyc
+build/
+dist/
+datos-ci/
+prueba.wav
+salida-*/
+autoprueba.json
+notas.md

@@ -4,7 +4,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo ============================================================
-echo   Transcriptor - instalacion
+echo   Transcriptor - instalacion del entorno de desarrollo
 echo ============================================================
 echo.
 
@@ -42,6 +42,7 @@ rem --- Librerias CUDA para GPU NVIDIA ---
 rem   instalar.bat gpu  -> fuerza instalarlas
 rem   instalar.bat cpu  -> no las instala
 rem   sin argumento     -> las instala si detecta una GPU NVIDIA
+rem   (tambien se pueden descargar desde la app: Herramientas - Modelos y GPU)
 set "GPU=0"
 if /i "%~1"=="gpu" set "GPU=1"
 if /i not "%~1"=="cpu" if "%GPU%"=="0" (
@@ -56,13 +57,10 @@ if "%GPU%"=="1" (
     echo Sin GPU NVIDIA detectada: se usara CPU.
 )
 
-rem --- Descargar el modelo por defecto ---
-echo.
-"%VPY%" transcribir.py --solo-descargar || goto :fin_error
-
 echo.
 echo ============================================================
-echo   Listo. Arrastra un audio sobre transcribir.bat
+echo   Listo. Abri la app con iniciar.bat
+echo   Los modelos se descargan desde la app: boton "Modelos..."
 echo ============================================================
 pause
 exit /b 0
