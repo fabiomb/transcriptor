@@ -1,85 +1,157 @@
-# Transcriptor 0.1
+# Transcriptor 0.3
 
-Transcribe audio **en su idioma original** con Whisper, de forma local y sin traducir.
-El idioma se detecta automáticamente. Usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper),
-con GPU NVIDIA si está disponible y CPU si no.
+Transcribe audio y video **en su idioma original**, de forma local y sin traducir.
+El idioma se detecta automáticamente y el audio nunca sale de la computadora.
+Tiene dos motores:
 
-## Requisitos
+- **NVIDIA Parakeet v3** (2025), vía [onnx-asr](https://github.com/istupakov/onnx-asr). Reconoce 25 idiomas europeos,
+  incluidos español e inglés, detecta el idioma solo y es muy rápido incluso en CPU.
+- **OpenAI Whisper**, vía [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Reconoce 99 idiomas
+  y usa GPU NVIDIA si hay una.
 
-- Windows 10/11
-- Python 3.10, 3.11, 3.12 o 3.13 ([python.org](https://www.python.org/downloads/), recomendado 3.12)
-- Conexión a internet solo para la instalación y la primera descarga del modelo (desde huggingface.co)
+## Descarga
 
-## Instalación
+Bajá la última versión desde [Releases](https://github.com/fabiomb/transcriptor/releases):
 
-Hacé doble clic en **`instalar.bat`**. Este archivo:
+- **`Transcriptor-X.Y.Z-setup.exe`** (recomendado): instalador para Windows 10/11. No requiere administrador.
+- **`Transcriptor-X.Y.Z-windows-x64-portable.zip`**: descomprimí el zip y abrí `Transcriptor.exe`.
 
-1. crea un entorno virtual en `.venv\`;
-2. instala las dependencias;
-3. si detecta una GPU NVIDIA, instala las librerías CUDA (cuBLAS y cuDNN, alrededor de 1 GB);
-4. descarga el modelo por defecto (`large-v3`, unos 3 GB) en `modelos\large-v3\`.
+No hace falta tener Python instalado. El ejecutable no está firmado, así que Windows SmartScreen puede advertirlo:
+«Más información» → «Ejecutar de todas formas».
 
-Variantes: `instalar.bat gpu` fuerza la instalación de las librerías de GPU y `instalar.bat cpu` las omite.
+## Instalación (desarrollo)
 
-Si un modelo no está en `modelos\`, se descarga solo la primera vez que lo uses.
+1. Instalá Python 3.10–3.13 desde [python.org](https://www.python.org/downloads/). Se recomienda la 3.12.
+2. Hacé doble clic en **`instalar.bat`**. Crea `.venv\` e instala las dependencias. Si detecta una GPU NVIDIA,
+   también instala las librerías CUDA.
+3. Abrí la app con **`iniciar.bat`**.
 
-## Uso
+La primera vez, entrá en **Modelos…** y descargá un modelo:
 
-**La forma más simple:** arrastrá uno o varios audios (o una carpeta) sobre `transcribir.bat`.
-También podés hacer doble clic en el `.bat` y arrastrar el archivo a la ventana.
+| Modelo | Tamaño | Cuándo usarlo |
+|---|---|---|
+| **Parakeet v3** ★ | ~670 MB | Recomendado para español, inglés y otros idiomas europeos. Rápido en CPU. |
+| Parakeet v3 (precisión completa) | ~2,4 GB | Un poco más preciso que el int8, más pesado y lento. |
+| **Whisper large-v3** | 3,0 GB | Idiomas no europeos o cuando hace falta vocabulario (prompt). |
+| Whisper large-v3-turbo | 1,6 GB | Casi tan preciso como large-v3 y más rápido. |
 
-Los resultados quedan **al lado del audio**, con el mismo nombre:
+Con Parakeet no se aplican el vocabulario, el beam size, el contexto ni la precisión de cálculo:
+la app los deshabilita. Si fijás un idioma que no está entre sus 25, la app te avisa antes de empezar.
 
-- `audio.txt`: texto plano, separado en párrafos según las pausas
-- `audio.srt`: subtítulos con marcas de tiempo
+## Uso de la app
 
-Desde la consola:
+- **Agregar archivos:** arrastrá audios, videos o carpetas a la lista, o usá «Agregar archivos…» o «Carpeta…».
+  En las carpetas se buscan audios también en las subcarpetas.
+- **Opciones:** modelo, idioma (automático o fijo), CPU o GPU, formatos de salida (TXT, SRT, VTT, JSON)
+  y lugar donde se guardan (junto a cada audio o en una carpeta).
+- **Opciones avanzadas:**
+  - vocabulario esperado (nombres propios, siglas);
+  - precisión de cálculo;
+  - beam size;
+  - filtro de silencios;
+  - contexto;
+  - marcas de tiempo por palabra.
+- **Transcribir:** el texto aparece en vivo. La app muestra el avance de cada archivo y del total,
+  la velocidad y el tiempo restante. «Cancelar» frena la transcripción en el momento.
+- Al terminar, elegí un archivo de la lista para ver su texto, copiarlo o abrir la carpeta del resultado.
+- **Herramientas → Modelos y GPU:**
+  - descargar y eliminar modelos (las descargas se pueden cancelar y retomar);
+  - cambiar la carpeta de modelos;
+  - descargar los componentes CUDA de NVIDIA (cuBLAS y cuDNN, unos 1,2 GB) para usar la GPU.
+
+Las opciones elegidas se recuerdan entre sesiones.
+
+## Línea de comandos
+
+Sigue disponible y usa el mismo núcleo:
 
 ```bat
 transcribir.bat "D:\audios\entrevista.mp3"
-transcribir.bat D:\audios\*.mp3 -f txt,srt,json
-transcribir.bat clase.m4a -i es --prompt "LearnDash, HestiaCP, Cloudflare"
-transcribir.bat podcast.mp3 -m large-v3-turbo -o D:\transcripciones
+transcribir.bat D:\audios\*.mp3 -f txt,srt,json -m parakeet-v3
+transcribir.bat entrevista.mp3 -m large-v3-turbo
+transcribir.bat clase.m4a -i es --prompt "LearnDash, HestiaCP"
+transcribir.bat -m medium --solo-descargar
 ```
 
-## Opciones
+`transcribir.bat --help` muestra todas las opciones.
 
-| Opción | Descripción |
+## Dónde se guarda cada cosa
+
+- **Versión instalada:** todo queda en `%LOCALAPPDATA%\Transcriptor`. Así los modelos sobreviven a las actualizaciones,
+  y al desinstalar la app pregunta si borrarlos.
+- **Versión portable y código fuente:** todo queda en la carpeta del programa, si permite escritura.
+
+| Qué | Dónde |
 |---|---|
-| `-m, --modelo` | Modelo: `large-v3` (por defecto, el más preciso), `large-v3-turbo` (mucho más rápido y casi igual de preciso), `medium`, `small`, etc. También acepta un repositorio de Hugging Face o una carpeta local. |
-| `-i, --idioma` | Fija el idioma (`es`, `en`, `pt`...). Por defecto se detecta automáticamente. |
-| `-f, --formatos` | `txt`, `srt`, `vtt`, `json` separados por coma. Por defecto: `txt,srt`. |
-| `-o, --salida` | Carpeta de salida. Por defecto, la misma del audio. |
-| `-d, --dispositivo` | `auto`, `cuda` o `cpu`. |
-| `--prompt` | Contexto para mejorar nombres propios, siglas o jerga. |
-| `--palabras` | Agrega marcas de tiempo por palabra en el `.json`. |
-| `--sin-vad` | No filtra los silencios (útil si se pierden partes con volumen muy bajo). |
-| `--sin-contexto` | Ayuda si el modelo empieza a repetir frases en bucle. |
-| `--pausa-parrafo` | Segundos de silencio que inician un párrafo nuevo en el `.txt` (por defecto 2). |
-| `--solo-descargar` | Solo descarga el modelo indicado y termina. |
+| Modelos | `modelos\<nombre>\` (se puede cambiar desde la app) |
+| Componentes GPU | `cuda\` |
+| Preferencias | `config.json` |
+| Registro de errores | `transcriptor.log` |
 
-Para descargar otro modelo de antemano: `transcribir.bat -m large-v3-turbo --solo-descargar`
-
-## Estructura
+## Estructura del código
 
 ```
-transcriptor\
-├── transcribir.py         lógica principal
-├── transcribir.bat        lanzador (acepta arrastrar archivos)
-├── instalar.bat           instalación y descarga del modelo
-├── requirements.txt
-├── requirements-gpu.txt   librerías CUDA para GPU NVIDIA
-├── .venv\                 entorno virtual (lo crea instalar.bat)
-└── modelos\               modelos descargados
+transcriptor_gui.py      punto de entrada de la app gráfica
+transcribir.py           punto de entrada de la línea de comandos
+app\
+  motor.py               motores Whisper y Parakeet (en la GUI corren en un proceso aparte)
+  descargas.py           descarga de modelos (Hugging Face) y CUDA (PyPI), con reanudación
+  catalogo.py            modelos disponibles e idiomas
+  salidas.py             escritura de TXT / SRT / VTT / JSON
+  entorno.py             GPU, DLL de CUDA y compatibilidad con PyAV
+  config.py, rutas.py    preferencias y ubicaciones
+  archivos.py            reconocimiento de archivos de audio y video
+  gui\                   interfaz (PySide6)
 ```
 
-## Notas
+La transcripción corre en un **proceso separado**. Así, cancelar es instantáneo (incluso mientras carga
+el modelo) y, si una librería de GPU falla, la app no se cierra: muestra el error y
+se puede reintentar en CPU. Si la GPU falla a mitad de un archivo, el motor pasa solo a CPU.
 
-- **Velocidad:** con una GPU NVIDIA, `large-v3` procesa varias veces más rápido que el tiempo real.
-  En CPU puede tardar más que la duración del audio; ahí conviene `-m large-v3-turbo`.
-- Si la GPU falla durante una transcripción, el programa reintenta automáticamente en CPU.
-- Lee mp3, wav, m4a, flac, ogg, opus, aac, wma y también el audio de mp4, mkv, webm, mov y avi.
-  No hace falta instalar ffmpeg.
-- La ventana queda abierta al terminar si el programa se abrió con doble clic o arrastrando un archivo.
-  Para evitarlo desde PowerShell, definí `TRANSCRIPTOR_SIN_PAUSA=1`
-  o llamá directamente a `.venv\Scripts\python.exe transcribir.py ...`.
+### Detalles de Parakeet
+
+- El audio se divide en tramos de voz con el VAD Silero de faster-whisper (hasta 20 s por tramo),
+  y cada tramo se separa en frases con las marcas de tiempo por token. Así los subtítulos quedan
+  en frases y no en bloques largos.
+- Corre en CPU: el ONNX Runtime incluido no tiene soporte de GPU. Igual suele ir varias veces más
+  rápido que el tiempo real. Agregar GPU para Parakeet sumaría unos 200 MB al instalador, más componentes
+  CUDA adicionales; queda como mejora futura. Whisper sí usa la GPU.
+- Parakeet no informa qué idioma detectó, así que la app no lo muestra.
+
+## Compilar el ejecutable
+
+Localmente, después de `instalar.bat`:
+
+```bat
+build.bat
+```
+
+Genera `dist\Transcriptor\` con `Transcriptor.exe` (la app) y `transcribir.exe` (la línea de comandos).
+Si [Inno Setup 6](https://jrsoftware.org/isinfo.php) está instalado, también genera el instalador en `dist\`.
+
+Archivos del empaquetado:
+
+| Archivo | Qué hace |
+|---|---|
+| `transcriptor.spec` | Configuración de PyInstaller: dos ejecutables, datos de faster-whisper y onnx-asr, ícono e información de versión. |
+| `installer\transcriptor.iss` | Instalador de Inno Setup. |
+| `tools\generar_icono.py` | Genera `assets\transcriptor.ico`. |
+| `tools\notas_release.py` | Arma las notas del release a partir de `CHANGELOG.md`. |
+
+## Publicar un release
+
+El workflow `.github/workflows/release.yml` corre en Windows (GitHub Actions). Compila, prueba el ejecutable
+y, si se disparó con un tag, publica el release. Las pruebas son:
+
+- el diagnóstico;
+- Whisper tiny y Parakeet v3 desde la línea de comandos, con un audio real;
+- la app gráfica en modo autoprueba.
+
+Para publicar una versión:
+
+1. Actualizá `VERSION` en `app/__init__.py` y agregá la sección correspondiente en `CHANGELOG.md`.
+2. Hacé commit y creá el tag: `git tag v0.3.0 && git push origin main v0.3.0`.
+3. El workflow publica el release con `Transcriptor-0.3.0-setup.exe` y el zip portable.
+
+Para probar el build sin publicar nada, corré el workflow a mano (Actions → «Build y release» → *Run workflow*).
+Los paquetes quedan como artefactos.
