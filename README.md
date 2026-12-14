@@ -1,4 +1,4 @@
-# Transcriptor 0.3
+# Transcriptor 0.4
 
 Transcribe audio y video **en su idioma original**, de forma local y sin traducir.
 El idioma se detecta automáticamente y el audio nunca sale de la computadora.
@@ -171,8 +171,8 @@ y, si se disparó con un tag, publica el release. Las pruebas son:
 Para publicar una versión:
 
 1. Actualizá `VERSION` en `app/__init__.py` y agregá la sección correspondiente en `CHANGELOG.md`.
-2. Hacé commit y creá el tag: `git tag v0.3.0 && git push origin main v0.3.0`.
-3. El workflow publica el release con `Transcriptor-0.3.0-setup.exe` y el zip portable.
+2. Hacé commit y creá el tag: `git tag v0.4.0 && git push origin main v0.4.0`.
+3. El workflow publica el release con `Transcriptor-0.4.0-setup.exe` y el zip portable.
 
 Para probar el build sin publicar nada, corré el workflow a mano (Actions → «Build y release» → *Run workflow*).
 Los paquetes quedan como artefactos.

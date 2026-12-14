@@ -1,5 +1,5 @@
 ﻿; Instalador de Transcriptor (Inno Setup 6)
-; Compilar:  ISCC.exe /DVersion=0.3.0 installer\transcriptor.iss
+; Compilar:  ISCC.exe /DVersion=0.4.0 installer\transcriptor.iss
 ; Requiere haber generado antes dist\Transcriptor con PyInstaller.
 
 #ifndef Version
