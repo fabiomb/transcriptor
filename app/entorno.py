@@ -150,3 +150,63 @@ def resolver_dispositivo(pedido: str, carpeta_cuda: Path | None = None) -> tuple
         return "cpu", ("Hay una GPU NVIDIA pero faltan los componentes CUDA; se usa CPU. "
                        "Podés descargarlos desde «Modelos y GPU».")
     return "cpu", None
+
+
+# --------------------------------------------------------------------------- #
+# Parakeet en GPU: plugin TensorRT RTX de ONNX Runtime (NVIDIA RTX serie 30 o posterior)
+# --------------------------------------------------------------------------- #
+EP_TRT_RTX = "NvTensorRTRTXExecutionProvider"
+DLL_TRT_RTX = "onnxruntime_providers_nv_tensorrt_rtx.dll"
+_REGISTRO_TRT_RTX = "transcriptor_nv_tensorrt_rtx"
+_estado_trt_rtx: tuple[bool, str] | None = None
+
+
+def ruta_plugin_trt_rtx(carpeta: Path | None = None) -> Path | None:
+    """
+    Ubicación de la DLL del plugin: la carpeta descargada desde la app o, en un
+    entorno de desarrollo, el paquete pip onnxruntime-ep-nv-tensorrt-rtx(-cu12).
+    """
+    if carpeta and (Path(carpeta) / DLL_TRT_RTX).is_file():
+        return Path(carpeta) / DLL_TRT_RTX
+    try:
+        import onnxruntime_ep_nv_tensorrt_rtx as paquete
+        return Path(paquete.get_library_path())
+    except Exception:
+        pass
+    return None
+
+
+def registrar_trt_rtx(carpeta: Path | None = None) -> tuple[bool, str]:
+    """
+    Registra el plugin TensorRT RTX en ONNX Runtime y comprueba que haya una GPU
+    compatible. Devuelve (ok, motivo); motivo == "" si el plugin no está instalado.
+    El resultado se recuerda: ONNX Runtime no permite registrar dos veces.
+    """
+    global _estado_trt_rtx
+    if _estado_trt_rtx is not None:
+        return _estado_trt_rtx
+    dll = ruta_plugin_trt_rtx(carpeta)
+    if dll is None:
+        return False, ""
+    try:
+        import onnxruntime as ort
+
+        if not hasattr(ort, "register_execution_provider_library"):
+            _estado_trt_rtx = (False, f"ONNX Runtime {ort.__version__} no admite plugins (hace falta 1.24 o más).")
+            return _estado_trt_rtx
+        if os.name == "nt":
+            os.environ["PATH"] = str(dll.parent) + os.pathsep + os.environ.get("PATH", "")
+            try:
+                os.add_dll_directory(str(dll.parent))
+            except Exception:
+                pass
+        ort.register_execution_provider_library(_REGISTRO_TRT_RTX, str(dll))
+        dispositivos = [d for d in ort.get_ep_devices() if d.ep_name == EP_TRT_RTX]
+        if not dispositivos:
+            _estado_trt_rtx = (False, "No hay una GPU NVIDIA RTX compatible (serie 30 o posterior) "
+                                      "o el driver de NVIDIA está desactualizado.")
+        else:
+            _estado_trt_rtx = (True, "")
+    except Exception as e:
+        _estado_trt_rtx = (False, f"No se pudo cargar el acelerador TensorRT RTX: {e}")
+    return _estado_trt_rtx

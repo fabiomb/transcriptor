@@ -151,6 +151,9 @@ def construir_parser(cfg: Config) -> argparse.ArgumentParser:
     p.add_argument("--pausa-parrafo", type=float, default=2.0,
                    help="Segundos de silencio para empezar párrafo nuevo en el .txt (por defecto 2).")
     p.add_argument("--solo-descargar", action="store_true", help="Solo descargar el modelo y salir.")
+    p.add_argument("--descargar-acelerador", action="store_true",
+                   help="Descargar el acelerador TensorRT RTX para usar Parakeet en GPU NVIDIA RTX "
+                        "(serie 30 o posterior; unos 105 MB) y salir.")
     p.add_argument("--diagnostico", action="store_true",
                    help="Verificar librerías, GPU y lectura de audio, y salir.")
     p.add_argument("--version", action="version", version=f"Transcriptor {VERSION}")
@@ -196,6 +199,12 @@ def diagnostico() -> int:
         linea("ONNX Runtime", ", ".join(onnxruntime.get_available_providers()))
     except Exception:
         pass
+    carpeta_trt = rutas.carpeta_gpu_parakeet()
+    if entorno.ruta_plugin_trt_rtx(carpeta_trt) is None:
+        linea("Parakeet en GPU", "acelerador TensorRT RTX no instalado")
+    else:
+        ok, motivo = entorno.registrar_trt_rtx(carpeta_trt)
+        linea("Parakeet en GPU", "TensorRT RTX listo" if ok else f"no disponible: {motivo}")
 
     print("Modelos:")
     raiz = Config.cargar().carpeta_modelos_efectiva()
@@ -236,12 +245,33 @@ def diagnostico() -> int:
     return 1 if fallas else 0
 
 
+def descargar_acelerador() -> int:
+    carpeta = rutas.carpeta_gpu_parakeet()
+    if descargas.gpu_parakeet_instalado(carpeta):
+        print(f"El acelerador TensorRT RTX ya está instalado en {carpeta}")
+        return 0
+    print(f"Descargando el acelerador TensorRT RTX para Parakeet\nDestino: {carpeta}\n")
+    inicio = time.time()
+    try:
+        descargas.descargar_gpu_parakeet(carpeta, lambda h, t, d: barra(h, t, d, inicio))
+    except KeyboardInterrupt:
+        print("\nDescarga interrumpida. La próxima vez sigue donde quedó.")
+        return 130
+    except descargas.ErrorDescarga as e:
+        print()
+        error(f"No se pudo descargar el acelerador: {e}")
+    print("\nListo. Parakeet va a usar la GPU si es una NVIDIA RTX serie 30 o posterior.")
+    return 0
+
+
 def main() -> int:
     entorno.asegurar_flujos()
     cfg = Config.cargar()
     args = construir_parser(cfg).parse_args()
     if args.diagnostico:
         return diagnostico()
+    if args.descargar_acelerador:
+        return descargar_acelerador()
 
     formatos = [f.strip().lower() for f in args.formatos.split(",") if f.strip()]
     invalidos = [f for f in formatos if f not in FORMATOS_VALIDOS]
@@ -271,6 +301,7 @@ def main() -> int:
         prompt=args.prompt or "", beam=args.beam, vad=not args.sin_vad,
         contexto=not args.sin_contexto, palabras=args.palabras,
         pausa_parrafo=args.pausa_parrafo, carpeta_cuda=str(rutas.carpeta_cuda()),
+        carpeta_gpu_parakeet=str(rutas.carpeta_gpu_parakeet()),
     )
     estado = {"duracion": 0.0, "errores": 0}
 

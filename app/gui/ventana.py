@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from .. import NOMBRE_APP, VERSION, catalogo, entorno, rutas, salidas
+from .. import NOMBRE_APP, VERSION, catalogo, descargas, entorno, rutas, salidas
 from ..config import Config
 from ..motor import Trabajo
 from .estilo import COLOR_ACENTO, COLOR_AVISO, COLOR_ERROR, COLOR_OK, icono_app
@@ -30,9 +30,13 @@ PRECISIONES = [
     ("int8_float16", "int8_float16 (GPU, menos memoria)"),
     ("int8", "int8 (más rápida, menos memoria)"),
 ]
+NOMBRES_DISPOSITIVO = {
+    "cpu": "CPU", "cuda": "GPU (CUDA)", "tensorrt-rtx": "GPU (TensorRT RTX)", "directml": "GPU (DirectML)",
+}
+
 DISPOSITIVOS = [
     ("auto", "Automático (GPU si está disponible)"),
-    ("cuda", "GPU NVIDIA (CUDA)"),
+    ("cuda", "GPU NVIDIA"),
     ("cpu", "CPU"),
 ]
 ROL_ESTADO = Qt.UserRole + 1
@@ -655,6 +659,7 @@ class VentanaPrincipal(QMainWindow):
             palabras=c.palabras,
             pausa_parrafo=c.pausa_parrafo,
             carpeta_cuda=str(rutas.carpeta_cuda()),
+            carpeta_gpu_parakeet=str(rutas.carpeta_gpu_parakeet()),
         )
         self.barra_total.setVisible(len(pendientes) > 1)
         self.barra_total.setValue(0)
@@ -677,7 +682,8 @@ class VentanaPrincipal(QMainWindow):
         elif tipo == "modelo":
             info_m = catalogo.obtener(self.config.modelo)
             nombre = info_m.nombre_visible if info_m else self.config.modelo
-            self.lbl_motor.setText(f"{nombre} · {d['dispositivo'].upper()} · {d['precision']}")
+            dispositivo = NOMBRES_DISPOSITIVO.get(d["dispositivo"], d["dispositivo"].upper())
+            self.lbl_motor.setText(f"{nombre} · {dispositivo} · {d['precision']}")
         elif tipo == "archivo_inicio":
             a = self.en_trabajo[d["indice"]]
             self._indice_actual = d["indice"]
@@ -845,10 +851,17 @@ class VentanaPrincipal(QMainWindow):
         self.info_gpu = info
         if info.get("gpus"):
             nombre = info.get("nombre") or "GPU NVIDIA"
-            if info.get("libs"):
+            parakeet = descargas.gpu_parakeet_instalado(rutas.carpeta_gpu_parakeet())
+            if info.get("libs") and parakeet:
                 self.lbl_gpu.setText(f"GPU: {nombre} · lista para usar")
+            elif info.get("libs"):
+                self.lbl_gpu.setText(f"GPU: {nombre} · lista para Whisper; Parakeet en GPU: "
+                                     "Herramientas → Modelos y GPU")
+            elif parakeet:
+                self.lbl_gpu.setText(f"GPU: {nombre} · lista para Parakeet; Whisper necesita los "
+                                     "componentes CUDA (Herramientas → Modelos y GPU)")
             else:
-                self.lbl_gpu.setText(f"GPU: {nombre} · faltan componentes CUDA (Herramientas → Modelos y GPU)")
+                self.lbl_gpu.setText(f"GPU: {nombre} · faltan componentes (Herramientas → Modelos y GPU)")
         else:
             self.lbl_gpu.setText("Sin GPU NVIDIA: se usa la CPU")
 

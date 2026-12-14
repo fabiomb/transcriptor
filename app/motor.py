@@ -45,6 +45,7 @@ class Trabajo:
     palabras: bool = False
     pausa_parrafo: float = 2.0
     carpeta_cuda: str = ""
+    carpeta_gpu_parakeet: str = ""    # plugin TensorRT RTX descargado desde la app
 
     def a_dict(self) -> dict:
         return asdict(self)
@@ -230,30 +231,47 @@ def agrupar_tramos(tramos: list[dict], max_s: float = VENTANA_MAX_S,
 
 class MotorParakeet:
     PROVEEDORES = {
+        "tensorrt-rtx": [entorno.EP_TRT_RTX, "CPUExecutionProvider"],
         "cuda": ["CUDAExecutionProvider", "CPUExecutionProvider"],
         "directml": ["DmlExecutionProvider", "CPUExecutionProvider"],
         "cpu": ["CPUExecutionProvider"],
     }
+    # Ventanas reconocidas juntas. TensorRT RTX usa el perfil de formas por defecto
+    # de onnx-asr (hasta 4 audios de 30 s); más que eso obligaría a reconstruir el motor.
+    LOTES = {"tensorrt-rtx": 4, "cuda": 8, "directml": 8, "cpu": 1}
 
     def __init__(self, t: Trabajo, emitir: Emitir):
         self.t, self.emitir = t, emitir
         self.modelo = None
         self.dispositivo = "cpu"
 
-    def cargar(self) -> None:
-        entorno.registrar_dlls_cuda(Path(self.t.carpeta_cuda) if self.t.carpeta_cuda else None)
+    def _elegir_dispositivo(self) -> str:
+        if self.t.dispositivo not in ("auto", "cuda"):
+            return "cpu"
+        carpeta = Path(self.t.carpeta_gpu_parakeet) if self.t.carpeta_gpu_parakeet else None
+        ok, motivo = entorno.registrar_trt_rtx(carpeta)
+        if ok:
+            return "tensorrt-rtx"
         import onnxruntime as ort
 
         disponibles = ort.get_available_providers()
-        dispositivo = "cpu"
-        if self.t.dispositivo in ("auto", "cuda"):
-            if "CUDAExecutionProvider" in disponibles:
-                dispositivo = "cuda"
-            elif "DmlExecutionProvider" in disponibles:
-                dispositivo = "directml"
-            elif self.t.dispositivo == "cuda":
-                self.emitir("aviso", texto="Parakeet usa la CPU en esta instalación "
-                                           "(ONNX Runtime sin soporte de GPU). Igual es muy rápido.")
+        if "CUDAExecutionProvider" in disponibles:      # entorno de desarrollo con onnxruntime-gpu
+            return "cuda"
+        if "DmlExecutionProvider" in disponibles:
+            return "directml"
+        if motivo:
+            self.emitir("aviso", texto=f"{motivo} Parakeet usa la CPU.")
+        elif self.t.dispositivo == "cuda":
+            self.emitir("aviso", texto="Para usar la GPU con Parakeet hace falta el acelerador TensorRT RTX "
+                                       "(Herramientas → Modelos y GPU). Por ahora se usa la CPU.")
+        return "cpu"
+
+    def cargar(self) -> None:
+        entorno.registrar_dlls_cuda(Path(self.t.carpeta_cuda) if self.t.carpeta_cuda else None)
+        dispositivo = self._elegir_dispositivo()
+        if dispositivo != "cpu" and self.t.cuantizacion == "int8":
+            self.emitir("aviso", texto="La versión int8 de Parakeet está pensada para CPU: en GPU suele rendir "
+                                       "más «Parakeet v3 (precisión completa)».")
         try:
             self._cargar(dispositivo)
         except Exception as e:
@@ -262,15 +280,31 @@ class MotorParakeet:
             self.emitir("aviso", texto=f"No se pudo usar la GPU con Parakeet ({e}); se usa la CPU.")
             self._cargar("cpu")
 
+    def _proveedores(self, dispositivo: str) -> list:
+        proveedores = list(self.PROVEEDORES[dispositivo])
+        if dispositivo == "tensorrt-rtx" and self.t.carpeta_gpu_parakeet:
+            # Caché del motor compilado: la primera vez tarda, las siguientes arranca rápido.
+            cache = Path(self.t.carpeta_gpu_parakeet) / "cache"
+            try:
+                cache.mkdir(parents=True, exist_ok=True)
+                proveedores[0] = (entorno.EP_TRT_RTX, {"nv_runtime_cache_path": str(cache)})
+            except OSError:
+                pass
+        return proveedores
+
     def _cargar(self, dispositivo: str) -> None:
         import onnx_asr
 
         variante = self.t.cuantizacion or "fp32"
-        self.emitir("estado", texto=f"Cargando Parakeet v3 en {dispositivo.upper()} ({variante})…")
+        if dispositivo == "tensorrt-rtx":
+            self.emitir("estado", texto=f"Preparando Parakeet v3 en la GPU ({variante}); "
+                                        "la primera vez puede tardar unos minutos…")
+        else:
+            self.emitir("estado", texto=f"Cargando Parakeet v3 en {dispositivo.upper()} ({variante})…")
         modelo = onnx_asr.load_model(
             NOMBRE_ONNX_PARAKEET, self.t.carpeta_modelo,
             quantization=self.t.cuantizacion or None,
-            providers=self.PROVEEDORES[dispositivo],
+            providers=self._proveedores(dispositivo),
         )
         self.modelo = modelo.with_timestamps()
         self.dispositivo = dispositivo
@@ -305,7 +339,7 @@ class MotorParakeet:
         )
         tramos = agrupar_tramos(get_speech_timestamps(audio, opciones, sampling_rate=MUESTREO))
 
-        lote = 8 if self.dispositivo != "cpu" else 1
+        lote = self.LOTES.get(self.dispositivo, 1)
         lista: list[salidas.Segmento] = []
         for i in range(0, len(tramos), lote):
             grupo = tramos[i:i + lote]

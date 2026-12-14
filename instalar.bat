@@ -50,7 +50,7 @@ if /i not "%~1"=="cpu" if "%GPU%"=="0" (
 )
 if "%GPU%"=="1" (
     echo.
-    echo GPU NVIDIA: instalando cuBLAS y cuDNN - puede tardar, son ~1 GB ...
+    echo GPU NVIDIA: instalando cuBLAS, cuDNN y TensorRT RTX - puede tardar, son ~1,3 GB ...
     "%VPY%" -m pip install -r requirements-gpu.txt || echo [AVISO] No se pudieron instalar las librerias de GPU; se usara CPU.
 ) else (
     echo.

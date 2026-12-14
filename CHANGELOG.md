@@ -1,5 +1,15 @@
 # Cambios
 
+## [Sin publicar]
+
+### Nuevo
+- **Parakeet en GPU** con NVIDIA RTX serie 30 o posterior, mediante el plugin TensorRT RTX de ONNX Runtime.
+  Se descarga aparte desde «Modelos y GPU» (unos 105 MB), así que el instalador no crece.
+  No necesita los componentes CUDA de Whisper. La primera vez prepara el modelo para la GPU y lo guarda
+  en caché para las siguientes. Si la GPU no es compatible o falla, Parakeet sigue en CPU.
+- `transcribir.exe --descargar-acelerador` descarga el plugin desde la línea de comandos, y
+  `--diagnostico` muestra si Parakeet puede usar la GPU.
+
 ## [0.3.0] - 2026-12-13
 
 Primera versión distribuible: no hace falta tener Python instalado.
